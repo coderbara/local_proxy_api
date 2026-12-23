@@ -15,7 +15,16 @@
     "public_ip": "",
     "api_key": "",
     "api_require_key": true,
-    "api_allow_local_without_key": true
+    "api_allow_local_without_key": true,
+    "monitor_enabled": true,
+    "monitor_interval_seconds": 60.0,
+    "monitor_status_timeout": 2.0,
+    "monitor_proxy_check": true,
+    "monitor_proxy_check_interval_seconds": 300.0,
+    "monitor_proxy_timeout_seconds": 8.0,
+    "monitor_heartbeat_seconds": 1800.0,
+    "log_max_bytes": 10485760,
+    "log_backup_count": 5
   },
   "modems": [
     {

@@ -38,6 +38,8 @@ from modem_common import (
     load_config,
     resolve_source_ip,
 )
+from modem_logs import EVENT_LOG, setup_file_logging
+from monitor import ModemMonitor
 
 app = Flask(__name__)
 
@@ -50,6 +52,7 @@ logger = logging.getLogger("api_server")
 
 CONTROLLERS: dict[str, "ModemController"] = {}
 API_SETTINGS: dict[str, Any] = {}
+MONITOR: ModemMonitor | None = None
 
 
 def _is_loopback_address(address: str | None) -> bool:
@@ -168,7 +171,7 @@ class ModemController:
 
     def switch_network(self) -> dict[str, Any]:
         if not self._switch_lock.acquire(blocking=False):
-            return {
+            result = {
                 "id": self.id,
                 "success": False,
                 "busy": True,
@@ -177,6 +180,8 @@ class ModemController:
                 "after_type": None,
                 "duration_seconds": 0.0,
             }
+            EVENT_LOG.log("switch_rejected_busy", self.id)
+            return result
 
         started = time.monotonic()
         result: dict[str, Any] = {
@@ -187,6 +192,7 @@ class ModemController:
             "before_type": None,
             "after_type": None,
         }
+        EVENT_LOG.log("switch_start", self.id, modem_ip=self.modem_ip, proxy_port=self.proxy_port)
         try:
             self._run_switch(result)
         except Exception as exc:  # noqa: BLE001 - report unexpected errors as JSON
@@ -208,6 +214,17 @@ class ModemController:
                 result["success"],
                 duration,
                 result["message"],
+            )
+            EVENT_LOG.log(
+                "switch_finish",
+                self.id,
+                success=result["success"],
+                message=result["message"],
+                before_type=result.get("before_type"),
+                after_type=result.get("after_type"),
+                three_g_type=result.get("three_g_type"),
+                duration_seconds=result["duration_seconds"],
+                auto_mode_set=result.get("auto_mode_set"),
             )
             self._switch_lock.release()
         return result
@@ -293,21 +310,37 @@ class ModemController:
                 result["message"] = "Timeout waiting for 3G"
                 logger.error("[%s] %s", self.id, result["message"])
                 return
+            result["three_g_type"] = observed_3g
             logger.info("[%s] Switched to 3G network (type %s)", self.id, observed_3g)
 
-            # Step 2: switch back to Auto (4G/3G/2G).
-            try:
-                self._set_network_mode_with_retry(client, "auto", poll)
-                logger.info("[%s] Set network mode to auto", self.id)
-            except HiLinkError as exc:
-                result["message"] = f"Failed to switch to Auto (4G/3G/2G): {exc}"
-                logger.error("[%s] %s", self.id, result["message"])
-                return
-
+            # Step 2: switch back to Auto (4G/3G/2G). The modem web UI often
+            # freezes for a while after switching to 3G, so keep retrying the
+            # Auto request until the overall deadline and also detect the case
+            # when a timed-out request was actually applied.
             deadline = time.monotonic() + wait_auto
             attempt = 0
             after_type: str | None = None
+            auto_mode_set = False
+            auto_retry_at = 0.0
+            last_auto_error: str | None = None
+            retry_delay = max(3.0, poll)
             while True:
+                now = time.monotonic()
+                if not auto_mode_set and now >= auto_retry_at and now < deadline:
+                    try:
+                        client.set_network_mode("auto")
+                        auto_mode_set = True
+                        result["auto_mode_set"] = True
+                        logger.info("[%s] Set network mode to auto", self.id)
+                    except HiLinkError as exc:
+                        last_auto_error = str(exc)
+                        auto_retry_at = time.monotonic() + retry_delay
+                        logger.warning(
+                            "[%s] Set network mode to auto failed (will retry in %.1fs): %s",
+                            self.id,
+                            retry_delay,
+                            exc,
+                        )
                 attempt += 1
                 if poll:
                     time.sleep(poll)
@@ -330,8 +363,15 @@ class ModemController:
                 if time.monotonic() >= deadline:
                     break
 
+            result["auto_mode_set"] = auto_mode_set
             if after_type is None:
-                result["message"] = "Timeout waiting for network change"
+                if not auto_mode_set and last_auto_error:
+                    result["message"] = (
+                        "Timeout waiting for network change "
+                        f"(failed to set Auto mode: {last_auto_error})"
+                    )
+                else:
+                    result["message"] = "Timeout waiting for network change"
                 logger.error("[%s] %s", self.id, result["message"])
                 return
 
@@ -378,6 +418,8 @@ def index():
                 "GET|POST /modems/<id>/switch_network",
                 "POST /modems/switch_network",
                 "GET /switch_network?id=<id>",
+                "GET /modems/<id>/events?limit=200",
+                "GET /events?limit=200[&id=<id>&event=<type>]",
             ],
         }
     )
@@ -430,6 +472,33 @@ def modem_status(modem_id: str):
 @app.route("/modems/<modem_id>/switch_network", methods=["GET", "POST"])
 def modem_switch(modem_id: str):
     return _single_switch_response(modem_id)
+
+
+@app.route("/modems/<modem_id>/events", methods=["GET"])
+def modem_events(modem_id: str):
+    if modem_id not in CONTROLLERS:
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "message": f"Unknown modem id: {modem_id}",
+                    "available": list(CONTROLLERS.keys()),
+                }
+            ),
+            404,
+        )
+    limit = request.args.get("limit", default=200, type=int)
+    events = EVENT_LOG.read_events(limit=limit, modem_id=modem_id)
+    return jsonify({"id": modem_id, "count": len(events), "events": events})
+
+
+@app.route("/events", methods=["GET"])
+def all_events():
+    limit = request.args.get("limit", default=200, type=int)
+    modem_id = request.args.get("id") or None
+    event = request.args.get("event") or None
+    events = EVENT_LOG.read_events(limit=limit, modem_id=modem_id, event=event)
+    return jsonify({"count": len(events), "events": events})
 
 
 @app.route("/modems/switch_network", methods=["POST"])
@@ -555,6 +624,11 @@ def main() -> int:
         return 2
 
     settings = config["settings"]
+    setup_file_logging(
+        "api_server.log",
+        int(settings.get("log_max_bytes", 10485760)),
+        int(settings.get("log_backup_count", 5)),
+    )
     host = str(settings.get("api_host", "127.0.0.1"))
     port = int(settings.get("api_port", 5000))
     logger.info("Loaded %d modem(s) from %s", len(CONTROLLERS), config["path"])
@@ -565,6 +639,18 @@ def main() -> int:
             "external requests will be rejected with 401",
             host,
         )
+    EVENT_LOG.log(
+        "service_start",
+        modems=len(CONTROLLERS),
+        api_host=host,
+        api_port=port,
+        monitor_enabled=bool(settings.get("monitor_enabled", True)),
+    )
+    global MONITOR
+    if settings.get("monitor_enabled", True):
+        MONITOR = ModemMonitor(config, EVENT_LOG)
+        MONITOR.start()
+        logger.info("Health monitor started (interval %.0fs)", float(settings.get("monitor_interval_seconds", 60.0)))
     app.run(host=host, port=port, threaded=True, use_reloader=False)
     return 0
 

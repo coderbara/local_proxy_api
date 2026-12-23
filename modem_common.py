@@ -34,6 +34,16 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "switch_wait_3g_seconds": 60.0,
     "switch_wait_auto_seconds": 90.0,
     "switch_poll_interval": 2.0,
+    # Background health monitor and persistent event logs
+    "monitor_enabled": True,
+    "monitor_interval_seconds": 60.0,
+    "monitor_status_timeout": 2.0,
+    "monitor_proxy_check": True,
+    "monitor_proxy_check_interval_seconds": 300.0,
+    "monitor_proxy_timeout_seconds": 8.0,
+    "monitor_heartbeat_seconds": 1800.0,
+    "log_max_bytes": 10485760,
+    "log_backup_count": 5,
 }
 
 

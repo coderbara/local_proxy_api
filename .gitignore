@@ -3,6 +3,7 @@ __pycache__/
 *.log
 .venv/
 venv/
+logs/
 # private runtime configuration and generated proxy lists
 modems.json
 modems.json.*

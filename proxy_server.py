@@ -35,6 +35,7 @@ from modem_common import (
     resolve_source_ip,
     selected_modems,
 )
+from modem_logs import setup_file_logging
 
 BUFFER_SIZE = 8192
 MAX_HEADER_SIZE = 64 * 1024
@@ -44,20 +45,13 @@ LOGGER_NAME = "proxy_server"
 logger = logging.getLogger(LOGGER_NAME)
 
 
-def setup_logging() -> None:
-    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
-    try:
-        handlers.append(
-            logging.FileHandler(BASE_DIR / "proxy_server.log", encoding="utf-8")
-        )
-    except OSError:
-        pass
+def setup_logging(max_bytes: int = 10 * 1024 * 1024, backup_count: int = 5) -> None:
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(levelname)s - %(threadName)s - %(message)s",
-        handlers=handlers,
+        handlers=[logging.StreamHandler(sys.stdout)],
     )
-    # requests/urllib3 are not used here, nothing else to silence.
+    setup_file_logging("proxy_server.log", max_bytes=max_bytes, backup_count=backup_count)
 
 
 class UnsupportedRequest(ValueError):
@@ -797,10 +791,11 @@ class ProxyServer:
             self.relay_data(client_socket, remote_socket, idle_timeout, modem)
         except Exception as exc:  # noqa: BLE001
             logger.error(
-                "[%s] SOCKS5 CONNECT failed to %s:%s - %s",
+                "[%s] SOCKS5 CONNECT failed to %s:%s (source %s) - %s",
                 modem["id"],
                 host,
                 port,
+                resolve_source_ip(modem),
                 exc,
             )
             if not established:
@@ -885,7 +880,12 @@ class ProxyServer:
             self.relay_data(client_socket, remote_socket, idle_timeout, modem)
         except Exception as exc:  # noqa: BLE001
             logger.error(
-                "[%s] CONNECT failed to %s:%s - %s", modem["id"], host, port, exc
+                "[%s] CONNECT failed to %s:%s (source %s) - %s",
+                modem["id"],
+                host,
+                port,
+                resolve_source_ip(modem),
+                exc,
             )
             if not established:
                 send_error(client_socket, "502 Bad Gateway", f"CONNECT failed: {exc}")
@@ -992,7 +992,12 @@ class ProxyServer:
                 bytes_sent += len(data)
         except Exception as exc:  # noqa: BLE001
             logger.error(
-                "[%s] HTTP request failed to %s:%s - %s", modem["id"], host, port, exc
+                "[%s] HTTP request failed to %s:%s (source %s) - %s",
+                modem["id"],
+                host,
+                port,
+                resolve_source_ip(modem),
+                exc,
             )
             if bytes_sent == 0:
                 send_error(client_socket, "502 Bad Gateway", f"HTTP request failed: {exc}")
@@ -1048,7 +1053,11 @@ def main() -> int:
         print(f"Config error: {exc}", file=sys.stderr)
         return 2
 
-    setup_logging()
+    settings = config["settings"]
+    setup_logging(
+        int(settings.get("log_max_bytes", 10485760)),
+        int(settings.get("log_backup_count", 5)),
+    )
     ids = [item for item in args.ids.split(",") if item.strip()] or None
     try:
         server = ProxyServer(config, ids)

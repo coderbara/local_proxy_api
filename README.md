@@ -355,11 +355,124 @@ python diagnose.py --json
 доступность админки (OK/DOWN), модель, IMEI, совпадение с `expected_imei`, тип
 сети и внешний IP, полученный через соответствующий прокси-порт.
 
+## Логи и мониторинг
+
+Все файлы лежат в `logs/` рядом с проектом (каталог создаётся автоматически,
+в git не попадает):
+
+- `logs/api_server.log` — подробный лог API: старт, запросы переключения,
+  каждый шаг и опрос статуса сети, ошибки модема (с ротацией: 10 МБ × 5);
+- `logs/proxy_server.log` — лог прокси: новые соединения, ошибки
+  CONNECT/HTTP/SOCKS5 с указанием `source_ip` модема (с ротацией);
+- `logs/events.jsonl` — машиночитаемая история событий (JSON Lines):
+  `service_start`, `switch_start`, `switch_finish`, `switch_rejected_busy`,
+  `monitor_started`, `modem_baseline`, `modem_state_change`,
+  `monitor_heartbeat`, `monitor_error` (с ротацией);
+- `logs/modem_health_latest.json` — последний срез по всем модемам:
+  `source_ip`, `admin_ok`, `admin_error`, `network_type`, `connection_status`,
+  `signal_icon`, `signal_strength`, `service_domain`, `sim_status`,
+  `proxy_ok`, `proxy_ip`, `proxy_error`, `proxy_checked_at`.
+
+Фоновый монитор (`monitor.py`) запускается внутри процесса `modem-api`:
+
+- каждые `monitor_interval_seconds` (по умолчанию 60 с) опрашивает все
+  включённые модемы по админке (статус, тип сети, сигнал, SIM) и наличие
+  локального адаптера/`source_ip`;
+- каждые `monitor_proxy_check_interval_seconds` (по умолчанию 300 с) проверяет
+  внешний IP через прокси-порт модема;
+- при изменении любого из полей `source_ip`, `admin_ok`, `network_type`,
+  `connection_status`, `signal_icon`, `sim_status`, `proxy_ok` пишет событие
+  `modem_state_change` с блоком `changes` (что было → что стало) и полным
+  состоянием модема;
+- раз в `monitor_heartbeat_seconds` (1800 с) пишет `monitor_heartbeat` со
+  сводкой, чтобы было видно, что мониторинг жив.
+
+Настройки монитора и логов в `settings` (необязательны, значения по умолчанию):
+
+```json
+"monitor_enabled": true,
+"monitor_interval_seconds": 60.0,
+"monitor_status_timeout": 2.0,
+"monitor_proxy_check": true,
+"monitor_proxy_check_interval_seconds": 300.0,
+"monitor_proxy_timeout_seconds": 8.0,
+"monitor_heartbeat_seconds": 1800.0,
+"log_max_bytes": 10485760,
+"log_backup_count": 5
+```
+
+Просмотр логов на машине:
+
+```powershell
+# последние события по всем модемам
+Get-Content D:\proxy\logs\events.jsonl -Tail 100
+
+# только события по m08
+Get-Content D:\proxy\logs\events.jsonl | Select-String '"id": "m08"' | Select-Object -Last 50
+
+# последний срез состояния
+Get-Content D:\proxy\logs\modem_health_latest.json -Raw
+
+# хвосты логов процессов
+Get-Content D:\proxy\logs\api_server.log -Tail 100
+Get-Content D:\proxy\logs\proxy_server.log -Tail 100
+pm2.cmd logs modem-api --lines 100 --nostream
+pm2.cmd logs modem-proxy --lines 100 --nostream
+```
+
+API-эндпоинты истории (локально без ключа, извне с `X-API-Key` / `?key=`):
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:5000/modems/m08/events?limit=200"
+Invoke-RestMethod "http://127.0.0.1:5000/events?limit=200&id=m08&event=modem_state_change"
+```
+
+## Обновление через GitHub
+
+Публичный репозиторий: `https://github.com/coderbara/local_proxy_api`
+(в нём нет `modems.json` — он в `.gitignore`).
+
+Первичная настройка существующей папки `D:\proxy` под git (конфиг сохраняется):
+
+```powershell
+cd D:\proxy
+Copy-Item modems.json modems.json.bak -Force
+git init -b main
+git remote add origin https://github.com/coderbara/local_proxy_api.git
+git fetch origin
+git reset origin/main --mixed
+git checkout -- .
+git status
+```
+
+`modems.json` остаётся на месте и в git не попадает. Дальнейшие обновления:
+
+```powershell
+cd D:\proxy
+Copy-Item modems.json modems.json.bak -Force   # подстраховка
+git pull --ff-only
+```
+
+Затем из PowerShell **от администратора** перезапустить сервисы и проверить:
+
+```powershell
+cd D:\proxy
+.\start_pm2.bat
+python diagnose.py
+```
+
+Если на новой машине git ещё не установлен — поставь Git for Windows
+(`https://git-scm.com/download/win`) или скачай архив ветки `main` с GitHub,
+распакуй его во временную папку и скопируй файлы в `D:\proxy`, **не затирая
+`modems.json`**.
+
 ## Примечания
 
-- Прокси и API по умолчанию слушают `0.0.0.0` без авторизации, как и старая
-  версия. При необходимости ограничьте `proxy_bind_host` IP из локальной сети
-  или закройте порты брандмауэром.
+- Прокси требует логин/пароль модема (Basic для HTTP, RFC 1929 для SOCKS5);
+  внешние запросы к API требуют `api_key`, локальные с `127.0.0.1` работают
+  без ключа (если `api_allow_local_without_key=true`). При необходимости
+  ограничьте `proxy_bind_host` IP из локальной сети или закройте порты
+  брандмауэром.
 - Прокси не поддерживает chunked-тела запросов в plain HTTP (вернёт `501`);
   HTTPS идёт через CONNECT-туннель и работает как обычно.
 - SOCKS5 работает на тех же портах, что и HTTP; отдельные порты не нужны.
