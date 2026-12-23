@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.log
+.venv/
+venv/
+# private runtime configuration and generated proxy lists
+modems.json
+modems.json.*
+proxies*.txt

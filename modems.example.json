@@ -1,0 +1,222 @@
+{
+  "settings": {
+    "api_host": "0.0.0.0",
+    "api_port": 5000,
+    "status_timeout": 2.0,
+    "http_timeout": 10.0,
+    "proxy_bind_host": "0.0.0.0",
+    "proxy_connect_timeout": 30.0,
+    "proxy_idle_timeout": 300.0,
+    "http_read_timeout": 120.0,
+    "switch_wait_3g_seconds": 60.0,
+    "switch_wait_auto_seconds": 90.0,
+    "switch_poll_interval": 2.0,
+    "proxy_auth_required": true,
+    "public_ip": "",
+    "api_key": "",
+    "api_require_key": true,
+    "api_allow_local_without_key": true
+  },
+  "modems": [
+    {
+      "id": "m01",
+      "modem_ip": "192.168.9.1",
+      "proxy_port": 8080,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m01",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m02",
+      "modem_ip": "192.168.10.1",
+      "proxy_port": 8081,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m02",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m03",
+      "modem_ip": "192.168.11.1",
+      "proxy_port": 8082,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m03",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m04",
+      "modem_ip": "192.168.12.1",
+      "proxy_port": 8083,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m04",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m05",
+      "modem_ip": "192.168.13.1",
+      "proxy_port": 8084,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m05",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m06",
+      "modem_ip": "192.168.14.1",
+      "proxy_port": 8085,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m06",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m07",
+      "modem_ip": "192.168.15.1",
+      "proxy_port": 8086,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m07",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m08",
+      "modem_ip": "192.168.16.1",
+      "proxy_port": 8087,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m08",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m09",
+      "modem_ip": "192.168.17.1",
+      "proxy_port": 8088,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m09",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m10",
+      "modem_ip": "192.168.18.1",
+      "proxy_port": 8089,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m10",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m11",
+      "modem_ip": "192.168.19.1",
+      "proxy_port": 8090,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m11",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m12",
+      "modem_ip": "192.168.20.1",
+      "proxy_port": 8091,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m12",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m13",
+      "modem_ip": "192.168.21.1",
+      "proxy_port": 8092,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m13",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m14",
+      "modem_ip": "192.168.22.1",
+      "proxy_port": 8093,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m14",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m15",
+      "modem_ip": "192.168.23.1",
+      "proxy_port": 8094,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m15",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m16",
+      "modem_ip": "192.168.24.1",
+      "proxy_port": 8095,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m16",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m17",
+      "modem_ip": "192.168.25.1",
+      "proxy_port": 8096,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m17",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m18",
+      "modem_ip": "192.168.26.1",
+      "proxy_port": 8097,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m18",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m19",
+      "modem_ip": "192.168.27.1",
+      "proxy_port": 8098,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m19",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    },
+    {
+      "id": "m20",
+      "modem_ip": "192.168.28.1",
+      "proxy_port": 8099,
+      "source_ip": "",
+      "expected_imei": "",
+      "username": "m20",
+      "password": "CHANGE_ME_STRONG_PASSWORD",
+      "enabled": true
+    }
+  ]
+}
