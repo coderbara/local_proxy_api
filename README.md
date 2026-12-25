@@ -57,7 +57,7 @@ IPv4-адрес ПК в `/24` подсети `modem_ip`. Если адаптер
 - `diagnose.py` — диагностика всех модемов и прокси-портов.
 - `list_proxies.py` — список прокси-URL с логинами/паролями (внешний или локальный IP).
 - `modem_map.py` — таблица соответствия «номер наклейки ↔ id ↔ IP ↔ порт ↔ IMEI».
-- `export_proxy_files.py` — генерация списков прокси, CSV с логинами/паролями и ссылок смены IP по номеру наклейки.
+- `export_proxy_files.py` — генерация единого `switch_links.txt` (SWITCH/HTTP/SOCKS5 по номеру наклейки).
 - `switch_network.ps1` / `switch_network.bat` — переключение сети и проверка IP.
 - `start_pm2.bat`, `ecosystem.config.js` — запуск/перезапуск сервисов через PM2.
 - `install_prereqs.ps1` — установка Python 3.12, Node.js LTS, Flask/requests, PM2.
@@ -184,6 +184,11 @@ HTTP-прокси:
   целевой сайт;
 - API не отдаёт пароли прокси; внешние запросы к API требуют `api_key`, локальные с `127.0.0.1` могут работать без ключа.
 
+В качестве логина прокси также принимается номер наклейки (`9`…`28`) с тем же
+паролем — старые логины `m01`…`m20` продолжают работать. Например,
+`http://9:ПАРОЛЬ@PUBLIC_IP:8080` и `http://m01:ПАРОЛЬ@PUBLIC_IP:8080`
+равнозначны.
+
 Клиенты подключаются так (пример с `curl.exe`):
 
 ```powershell
@@ -197,20 +202,27 @@ python list_proxies.py --urls-only > proxies.txt
 python list_proxies.py --local          # через 127.0.0.1
 ```
 
-Полный набор файлов для клиентов и переключения IP по номеру наклейки:
+Единый файл для клиентов и переключения IP по номеру наклейки:
 
 ```powershell
 cd D:\proxy
 python export_proxy_files.py
 ```
 
-Создаёт в `D:\proxy`:
-- `proxies_http.txt`, `proxies_socks5.txt` — URL прокси с логинами/паролями;
-- `proxies_http_local.txt`, `proxies_socks5_local.txt` — то же через `127.0.0.1`;
-- `proxies_by_sticker.csv` — таблица: номер наклейки, id, логин, пароль, URL, ссылки status/switch/events;
-- `switch_links.txt` — ссылки смены IP по номеру наклейки (например `/modems/16/switch_network?key=API_KEY`).
+Создаёт один файл `switch_links.txt` с блоками по каждому включённому модему:
 
-Файлы содержат пароли и API-ключ — не публикуйте их.
+```text
+#9
+SWITCH: http://PUBLIC_IP:5000/modems/9/switch_network?key=API_KEY
+HTTP: http://9:PROXY_PASSWORD@PUBLIC_IP:8080
+SOCKS5: socks5://9:PROXY_PASSWORD@PUBLIC_IP:8080
+```
+
+В логине прокси используется номер наклейки (`9`); прокси также продолжает
+принимать старые логины `m01`…`m20`. Старые файлы `proxies_http*.txt`,
+`proxies_socks5*.txt`, `proxies_by_sticker.csv` при запуске скрипта удаляются,
+если присутствуют. Файл `switch_links.txt` содержит пароли и API-ключ — не
+публикуйте его.
 
 `proxies.txt` с паролями не публикуйте; `modems.json` тоже лучше не выкладывать
 в открытый доступ.

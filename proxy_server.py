@@ -93,6 +93,20 @@ def send_error(
         pass
 
 
+def _auth_user_candidates(modem: dict[str, Any]) -> list[str]:
+    """Valid proxy logins for a modem: configured username and sticker number."""
+    username = str(modem.get("username") or "")
+    candidates: list[str] = []
+    if username:
+        candidates.append(username)
+    number = modem.get("number")
+    if number is not None:
+        sticker = str(number)
+        if sticker and sticker not in candidates:
+            candidates.append(sticker)
+    return candidates
+
+
 def check_proxy_auth(header_lines: list[bytes], modem: dict[str, Any]) -> bool:
     """Validate Proxy-Authorization: Basic user:password for this modem."""
     username = str(modem.get("username") or "")
@@ -112,8 +126,11 @@ def check_proxy_auth(header_lines: list[bytes], modem: dict[str, Any]) -> bool:
         decoded = base64.b64decode(encoded.strip(), validate=True)
     except (binascii.Error, ValueError):
         return False
-    expected = f"{username}:{password}".encode("utf-8")
-    return hmac.compare_digest(decoded, expected)
+    candidates = _auth_user_candidates(modem)
+    return any(
+        hmac.compare_digest(decoded, f"{login}:{password}".encode("utf-8"))
+        for login in candidates
+    )
 
 
 def send_auth_required(client_socket: socket.socket, modem: dict[str, Any]) -> None:
@@ -735,8 +752,9 @@ class ProxyServer:
                 uname = recv_exact(client_socket, ulen)
                 plen = recv_exact(client_socket, 1)[0]
                 passwd = recv_exact(client_socket, plen)
+                user_bytes = [login.encode("utf-8") for login in _auth_user_candidates(modem)]
                 if not (
-                    hmac.compare_digest(uname, username.encode("utf-8"))
+                    any(hmac.compare_digest(uname, candidate) for candidate in user_bytes)
                     and hmac.compare_digest(passwd, password.encode("utf-8"))
                 ):
                     client_socket.sendall(b"\x01\x01")
