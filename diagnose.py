@@ -45,6 +45,7 @@ def check_modem(
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "id": modem["id"],
+        "number": modem.get("number"),
         "modem_ip": modem["modem_ip"],
         "proxy_port": modem["proxy_port"],
         "source_ip": resolve_source_ip(modem, local_ips) or "-",
@@ -153,7 +154,7 @@ def main() -> int:
         return 0
 
     header = (
-        f"{'ID':<5} {'PORT':<5} {'MODEM_IP':<15} {'SOURCE_IP':<15} "
+        f"{'ID':<5} {'NUM':<4} {'PORT':<5} {'MODEM_IP':<15} {'SOURCE_IP':<15} "
         f"{'NET':<4} {'ADMIN':<14} {'MODEL':<14} {'IMEI':<17} {'MATCH':<8} "
         f"{'PROXY_EXTERNAL_IP'}"
     )
@@ -161,8 +162,9 @@ def main() -> int:
     print("-" * len(header))
     for row in rows:
         admin_short = "OK" if row["admin"] == "OK" else "DOWN"
+        number_text = "-" if row.get("number") is None else str(row.get("number"))
         print(
-            f"{row['id']:<5} {row['proxy_port']:<5} {row['modem_ip']:<15} "
+            f"{row['id']:<5} {number_text:<4} {row['proxy_port']:<5} {row['modem_ip']:<15} "
             f"{row['source_ip']:<15} {row['network_type']:<4} {admin_short:<14} "
             f"{shorten(row['model'], 14):<14} {shorten(row['imei'], 17):<17} "
             f"{row['imei_match']:<8} {shorten(row['proxy_ip'], 100)}"

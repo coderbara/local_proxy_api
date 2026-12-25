@@ -114,6 +114,7 @@ def _check_api_access():
 class ModemController:
     def __init__(self, modem: dict[str, Any], settings: dict[str, Any]):
         self.id = str(modem["id"])
+        self.number = modem.get("number")
         self.modem_ip = str(modem["modem_ip"])
         self.proxy_port = int(modem["proxy_port"])
         self.source_ip = str(modem.get("source_ip") or "")
@@ -158,6 +159,7 @@ class ModemController:
             error = str(exc)
         return {
             "id": self.id,
+            "number": self.number,
             "modem_ip": self.modem_ip,
             "proxy_port": self.proxy_port,
             "source_ip": source_ip,
@@ -173,6 +175,7 @@ class ModemController:
         if not self._switch_lock.acquire(blocking=False):
             result = {
                 "id": self.id,
+                "number": self.number,
                 "success": False,
                 "busy": True,
                 "message": "Switch already in progress for this modem",
@@ -186,13 +189,20 @@ class ModemController:
         started = time.monotonic()
         result: dict[str, Any] = {
             "id": self.id,
+            "number": self.number,
             "success": False,
             "busy": False,
             "message": "",
             "before_type": None,
             "after_type": None,
         }
-        EVENT_LOG.log("switch_start", self.id, modem_ip=self.modem_ip, proxy_port=self.proxy_port)
+        EVENT_LOG.log(
+            "switch_start",
+            self.id,
+            number=self.number,
+            modem_ip=self.modem_ip,
+            proxy_port=self.proxy_port,
+        )
         try:
             self._run_switch(result)
         except Exception as exc:  # noqa: BLE001 - report unexpected errors as JSON
@@ -218,6 +228,7 @@ class ModemController:
             EVENT_LOG.log(
                 "switch_finish",
                 self.id,
+                number=self.number,
                 success=result["success"],
                 message=result["message"],
                 before_type=result.get("before_type"),
@@ -577,6 +588,7 @@ def legacy_switch_network():
                     "status": "success",
                     "message": result["message"],
                     "id": modem_id,
+                    "number": result.get("number"),
                     "network_type": result.get("after_type"),
                     "duration_seconds": result.get("duration_seconds"),
                 }
@@ -589,6 +601,7 @@ def legacy_switch_network():
                 "status": "error",
                 "message": result["message"],
                 "id": modem_id,
+                "number": result.get("number"),
                 "network_type": result.get("after_type"),
             }
         ),

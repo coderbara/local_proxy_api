@@ -31,6 +31,7 @@ WATCH_FIELDS = (
 
 STATE_FIELDS = (
     "id",
+    "number",
     "modem_ip",
     "proxy_port",
     "source_ip",
@@ -91,6 +92,7 @@ def check_modem_state(
 ) -> dict[str, Any]:
     state: dict[str, Any] = {
         "id": modem["id"],
+        "number": modem.get("number"),
         "modem_ip": modem["modem_ip"],
         "proxy_port": modem["proxy_port"],
         "source_ip": resolve_source_ip(modem, local_ips),

@@ -83,6 +83,7 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     seen_ids: set[str] = set()
     seen_ports: set[int] = set()
     seen_ips: set[str] = set()
+    seen_numbers: set[int] = set()
     modems: list[dict[str, Any]] = []
     for index, item in enumerate(modems_raw):
         if not isinstance(item, dict):
@@ -127,6 +128,22 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
         if not (8 <= subnet_prefix <= 30):
             raise ConfigError(f"{modem_id}: subnet_prefix must be between 8 and 30")
 
+        number_raw = item.get("number")
+        if number_raw is None or str(number_raw).strip() == "":
+            parts = modem_ip.split(".")
+            number = int(parts[2]) if parts[0] == "192" and parts[1] == "168" else None
+        else:
+            try:
+                number = int(number_raw)
+            except (TypeError, ValueError) as exc:
+                raise ConfigError(f"{modem_id}: invalid number {number_raw!r}") from exc
+            if not (1 <= number <= 2540):
+                raise ConfigError(f"{modem_id}: number must be a positive integer")
+        if number is not None:
+            if number in seen_numbers:
+                raise ConfigError(f"Duplicate modem number: {number}")
+            seen_numbers.add(number)
+
         username = str(item.get("username") or "").strip()
         password = str(item.get("password") or "")
         if ":" in username:
@@ -137,6 +154,7 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
         modems.append(
             {
                 "id": modem_id,
+                "number": number,
                 "modem_ip": modem_ip,
                 "proxy_port": proxy_port,
                 "source_ip": source_ip,

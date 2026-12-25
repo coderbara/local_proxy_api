@@ -47,7 +47,7 @@ def main() -> int:
         return 2
 
     if not args.urls_only:
-        print(f"{'ID':<5} {'PROTO':<7} {'HOST':<16} {'PORT':<6} {'USERNAME':<12} {'PASSWORD':<24} URL")
+        print(f"{'ID':<5} {'NUM':<4} {'PROTO':<7} {'HOST':<16} {'PORT':<6} {'USERNAME':<12} {'PASSWORD':<24} URL")
     scheme = "socks5" if args.protocol == "socks5" else "http"
 
     for modem in config["modems"]:
@@ -62,8 +62,9 @@ def main() -> int:
         if args.urls_only:
             print(url)
         else:
+            number_text = "-" if modem.get("number") is None else str(modem.get("number"))
             print(
-                f"{modem['id']:<5} {scheme:<7} {host:<16} {modem['proxy_port']:<6} "
+                f"{modem['id']:<5} {number_text:<4} {scheme:<7} {host:<16} {modem['proxy_port']:<6} "
                 f"{username:<12} {password:<24} {url}"
             )
     return 0
