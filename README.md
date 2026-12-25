@@ -56,6 +56,7 @@ IPv4-адрес ПК в `/24` подсети `modem_ip`. Если адаптер
 - `discover_modems.py` — поиск модемов на всех локальных подсетях (`192.168.X.1`).
 - `diagnose.py` — диагностика всех модемов и прокси-портов.
 - `list_proxies.py` — список прокси-URL с логинами/паролями (внешний или локальный IP).
+- `modem_map.py` — таблица соответствия «номер наклейки ↔ id ↔ IP ↔ порт ↔ IMEI».
 - `switch_network.ps1` / `switch_network.bat` — переключение сети и проверка IP.
 - `start_pm2.bat`, `ecosystem.config.js` — запуск/перезапуск сервисов через PM2.
 - `install_prereqs.ps1` — установка Python 3.12, Node.js LTS, Flask/requests, PM2.
@@ -326,18 +327,33 @@ curl.exe -s -H "X-API-Key: API_KEY" "http://YOUR_PUBLIC_IP:5000/modems"
 - `GET /switch_network?id=<id>` — старый эндпоинт (без `id` — первый модем
   конфига), формат ответа как раньше: `{"status": ..., "message": ...}`.
 
+Вместо `id` (`m08`) в любых эндпоинтах и скриптах можно указывать **номер
+наклейки** (`16` или `#16`) — API и `diagnose.py`/`switch_network.bat`
+принимают оба варианта. Например, `/modems/16/status` и
+`/switch_network?id=16` работают так же, как `/modems/m08/status`.
+
+Таблица соответствий:
+
+```powershell
+python modem_map.py
+python modem_map.py --markdown
+python modem_map.py --csv > modem_mapping.csv
+```
+
 Пример:
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:5000/modems | ConvertTo-Json -Depth 5
 Invoke-RestMethod http://127.0.0.1:5000/modems/m02/status | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://127.0.0.1:5000/modems/10/status | ConvertTo-Json -Depth 5
 Invoke-RestMethod -Method Post http://127.0.0.1:5000/modems/m02/switch_network | ConvertTo-Json -Depth 5
 ```
 
 ## Переключение сети и проверка IP
 
 ```powershell
-.\switch_network.bat -Modem m02     # один модем
+.\switch_network.bat -Modem m02     # один модем по id
+.\switch_network.bat -Modem 10      # один модем по номеру наклейки (#10)
 .\switch_network.bat -All           # все модемы параллельно
 .\switch_network.bat m02            # то же, что -Modem m02
 ```

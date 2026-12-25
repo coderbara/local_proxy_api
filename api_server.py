@@ -393,8 +393,31 @@ class ModemController:
             logger.info("[%s] %s", self.id, result["message"])
 
 
+def _normalize_modem_ref(value: str) -> str:
+    return str(value).strip().lstrip("#№").strip()
+
+
 def _get_controller(modem_id: str) -> ModemController | None:
-    return CONTROLLERS.get(modem_id)
+    """Find modem by canonical id (m08) or by sticker number (16 / #16)."""
+    if modem_id in CONTROLLERS:
+        return CONTROLLERS[modem_id]
+    key = _normalize_modem_ref(modem_id)
+    if key in CONTROLLERS:
+        return CONTROLLERS[key]
+    for controller in CONTROLLERS.values():
+        if controller.number is not None and str(controller.number) == key:
+            return controller
+    return None
+
+
+def _available_modems() -> list[str]:
+    labels = []
+    for controller in CONTROLLERS.values():
+        if controller.number is not None:
+            labels.append(f"{controller.id} (#{controller.number})")
+        else:
+            labels.append(controller.id)
+    return labels
 
 
 def _single_switch_response(modem_id: str):
@@ -405,7 +428,7 @@ def _single_switch_response(modem_id: str):
                 {
                     "status": "error",
                     "message": f"Unknown modem id: {modem_id}",
-                    "available": list(CONTROLLERS.keys()),
+                    "available": _available_modems(),
                 }
             ),
             404,
@@ -472,7 +495,7 @@ def modem_status(modem_id: str):
                 {
                     "status": "error",
                     "message": f"Unknown modem id: {modem_id}",
-                    "available": list(CONTROLLERS.keys()),
+                    "available": _available_modems(),
                 }
             ),
             404,
@@ -487,20 +510,21 @@ def modem_switch(modem_id: str):
 
 @app.route("/modems/<modem_id>/events", methods=["GET"])
 def modem_events(modem_id: str):
-    if modem_id not in CONTROLLERS:
+    controller = _get_controller(modem_id)
+    if controller is None:
         return (
             jsonify(
                 {
                     "status": "error",
                     "message": f"Unknown modem id: {modem_id}",
-                    "available": list(CONTROLLERS.keys()),
+                    "available": _available_modems(),
                 }
             ),
             404,
         )
     limit = request.args.get("limit", default=200, type=int)
-    events = EVENT_LOG.read_events(limit=limit, modem_id=modem_id)
-    return jsonify({"id": modem_id, "count": len(events), "events": events})
+    events = EVENT_LOG.read_events(limit=limit, modem_id=controller.id)
+    return jsonify({"id": controller.id, "number": controller.number, "count": len(events), "events": events})
 
 
 @app.route("/events", methods=["GET"])
@@ -535,18 +559,26 @@ def batch_switch():
         # Preserve order, drop duplicates.
         ids = list(dict.fromkeys(ids))
 
-    unknown = [item for item in ids if item not in CONTROLLERS]
+    resolved_ids: list[str] = []
+    unknown: list[str] = []
+    for raw_id in ids:
+        controller = _get_controller(raw_id)
+        if controller is None:
+            unknown.append(raw_id)
+        elif controller.id not in resolved_ids:
+            resolved_ids.append(controller.id)
     if unknown:
         return (
             jsonify(
                 {
                     "status": "error",
                     "message": f"Unknown modem id(s): {', '.join(unknown)}",
-                    "available": list(CONTROLLERS.keys()),
+                    "available": _available_modems(),
                 }
             ),
             400,
         )
+    ids = resolved_ids
     if not ids:
         return jsonify({"status": "error", "message": "No modems to switch"}), 400
 
@@ -577,7 +609,8 @@ def legacy_switch_network():
         modem_id = next(iter(CONTROLLERS.keys()))
     controller = _get_controller(modem_id)
     if controller is None:
-        return jsonify({"status": "error", "message": f"Unknown modem id: {modem_id}"}), 404
+        return jsonify({"status": "error", "message": f"Unknown modem id: {modem_id}", "available": _available_modems()}), 404
+    modem_id = controller.id
     result = controller.switch_network()
     if result.get("busy"):
         return jsonify({"status": "error", "message": result["message"], "id": modem_id, "busy": True}), 409

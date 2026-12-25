@@ -127,9 +127,13 @@ if ($allModems.Count -eq 0) {
 if ($All -or $Modem -ieq "all" -or [string]::IsNullOrWhiteSpace($Modem)) {
     $selected = $allModems
 } else {
-    $selected = @($allModems | Where-Object { $_.id -eq $Modem })
+    $wantedRef = $Modem.Trim()
+    if ($wantedRef.StartsWith("#")) { $wantedRef = $wantedRef.Substring(1).Trim() }
+    $selected = @($allModems | Where-Object {
+        $_.id -eq $Modem -or $_.id -eq $wantedRef -or ([string]$_.number -eq $wantedRef)
+    })
     if ($selected.Count -eq 0) {
-        $available = ($allModems | ForEach-Object { $_.id }) -join ", "
+        $available = ($allModems | ForEach-Object { Get-ModemLabel $_ }) -join ", "
         Write-Host "ERROR: modem '$Modem' not found. Available: $available"
         exit 1
     }

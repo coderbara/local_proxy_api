@@ -133,12 +133,27 @@ def main() -> int:
     modems = [item for item in config["modems"] if item.get("enabled", True)]
     wanted = [item.strip() for item in args.ids.split(",") if item.strip()]
     if wanted:
-        by_id = {item["id"]: item for item in modems}
-        unknown = [item for item in wanted if item not in by_id]
+        def find_modem(ref: str) -> dict[str, Any] | None:
+            key = ref.strip().lstrip("#№").strip()
+            for item in modems:
+                if item["id"] == ref or item["id"] == key:
+                    return item
+                if item.get("number") is not None and str(item["number"]) == key:
+                    return item
+            return None
+
+        selected_modems: list[dict[str, Any]] = []
+        unknown: list[str] = []
+        for ref in wanted:
+            found = find_modem(ref)
+            if found is None:
+                unknown.append(ref)
+            else:
+                selected_modems.append(found)
         if unknown:
             print(f"Unknown modem id(s): {', '.join(unknown)}", file=sys.stderr)
             return 2
-        modems = [by_id[item] for item in wanted]
+        modems = selected_modems
     workers = max(1, min(20, len(modems)))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(
