@@ -26,16 +26,21 @@ foreach ($a in $adapters) {
         ForEach-Object { $_.IPAddress })
     $ipText = ($ips -join ",")
     $id = "-"
+    $sticker = "-"
     foreach ($ip in $ips) {
         if ($ip -match '^192\.168\.(\d+)\.100$') {
             $n = [int]$Matches[1] - 8
-            if ($n -ge 1 -and $n -le 20) { $id = ("m{0:D2}" -f $n) }
+            if ($n -ge 1 -and $n -le 20) {
+                $id = ("m{0:D2}" -f $n)
+                $sticker = [string]$Matches[1]
+            }
         }
     }
     $pnp = Get-PnpDevice -InstanceId $a.PnPDeviceID -ErrorAction SilentlyContinue
     $problem = "-"
     if ($null -ne $pnp) { $problem = [string]$pnp.Problem }
     $rows += [pscustomobject]@{
+        STICKER = $sticker
         ID = $id
         Name = [string]$a.Name
         Status = [string]$a.Status
@@ -62,7 +67,15 @@ if (Test-Path -LiteralPath $ConfigPath) {
             $prefix = ($ipObj.Split(".")[0..2] -join ".")
             $expectedIp = "$prefix.100"
             if ($allIps -notcontains $expectedIp) {
+                $stickerValue = "-"
+                if ($null -ne $m.number -and "$($m.number)" -ne "") {
+                    $stickerValue = [string]$m.number
+                } else {
+                    $parts = $ipObj.Split(".")
+                    if ($parts.Length -eq 4) { $stickerValue = $parts[2] }
+                }
                 $missing += [pscustomobject]@{
+                    STICKER = $stickerValue
                     ID = [string]$m.id
                     Gateway = $ipObj
                     ExpectedIP = $expectedIp

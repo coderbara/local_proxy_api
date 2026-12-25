@@ -59,6 +59,7 @@ def check_modem(
         "service_domain": "-",
         "sim_status": "-",
         "imei_match": "",
+        "expected_imei": str(modem.get("expected_imei") or "").strip(),
         "proxy_ip": "-",
     }
     admin_timeout = float(settings.get("status_timeout", 2.0))
@@ -154,7 +155,7 @@ def main() -> int:
         return 0
 
     header = (
-        f"{'ID':<5} {'NUM':<4} {'PORT':<5} {'MODEM_IP':<15} {'SOURCE_IP':<15} "
+        f"{'STICKER':<8} {'ID':<5} {'PORT':<5} {'MODEM_IP':<15} {'SOURCE_IP':<15} "
         f"{'NET':<4} {'ADMIN':<14} {'MODEL':<14} {'IMEI':<17} {'MATCH':<8} "
         f"{'PROXY_EXTERNAL_IP'}"
     )
@@ -162,9 +163,9 @@ def main() -> int:
     print("-" * len(header))
     for row in rows:
         admin_short = "OK" if row["admin"] == "OK" else "DOWN"
-        number_text = "-" if row.get("number") is None else str(row.get("number"))
+        sticker = f"#{row['number']}" if row.get("number") is not None else "-"
         print(
-            f"{row['id']:<5} {number_text:<4} {row['proxy_port']:<5} {row['modem_ip']:<15} "
+            f"{sticker:<8} {row['id']:<5} {row['proxy_port']:<5} {row['modem_ip']:<15} "
             f"{row['source_ip']:<15} {row['network_type']:<4} {admin_short:<14} "
             f"{shorten(row['model'], 14):<14} {shorten(row['imei'], 17):<17} "
             f"{row['imei_match']:<8} {shorten(row['proxy_ip'], 100)}"
@@ -172,6 +173,35 @@ def main() -> int:
     print()
     reachable = sum(1 for row in rows if row["admin"] == "OK")
     print(f"Modems reachable: {reachable}/{len(rows)}")
+
+    attention: list[str] = []
+    for row in rows:
+        sticker = f"#{row['number']}" if row.get("number") is not None else "?"
+        issues: list[str] = []
+        admin_ok = row["admin"] == "OK"
+        proxy_failed = bool(
+            not args.no_proxy_check
+            and (str(row["proxy_ip"]).startswith("error") or row["proxy_ip"] == "-")
+        )
+        if not admin_ok:
+            issues.append("ADMIN DOWN - modem does not answer (check USB/power/replug)")
+        elif proxy_failed:
+            issues.append("ADMIN OK but no internet via proxy (SIM/balance/network)")
+        if row.get("imei_match") == "MISMATCH":
+            issues.append(
+                f"IMEI MISMATCH: installed {row['imei']}, expected {row['expected_imei']}"
+            )
+        if issues:
+            attention.append(
+                f"  STICKER {sticker} ({row['id']}, port {row['proxy_port']}): "
+                + "; ".join(issues)
+            )
+    if attention:
+        print()
+        print("ATTENTION - non-working modems (use sticker number on the device):")
+        print("\n".join(attention))
+    else:
+        print("All checked modems are OK")
     return 0
 
 

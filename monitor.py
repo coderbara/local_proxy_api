@@ -240,6 +240,7 @@ class ModemMonitor(threading.Thread):
             self.event_log.log(
                 "modem_baseline",
                 modem_id,
+                number=state.get("number"),
                 timestamp=timestamp,
                 state=current_full,
             )
@@ -252,6 +253,7 @@ class ModemMonitor(threading.Thread):
             self.event_log.log(
                 "modem_state_change",
                 modem_id,
+                number=state.get("number"),
                 timestamp=timestamp,
                 changes=changes,
                 state=current_full,

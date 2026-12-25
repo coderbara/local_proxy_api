@@ -45,6 +45,11 @@ LOGGER_NAME = "proxy_server"
 logger = logging.getLogger(LOGGER_NAME)
 
 
+def modem_label(modem: dict[str, Any]) -> str:
+    number = modem.get("number")
+    return f"{modem['id']}/#{number}" if number is not None else str(modem["id"])
+
+
 def setup_logging(max_bytes: int = 10 * 1024 * 1024, backup_count: int = 5) -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -588,11 +593,12 @@ class ProxyServer:
             )
             thread.start()
             logger.info(
-                "[%s] Proxy listening on %s:%s (modem %s)",
-                modem["id"],
+                "[%s] Proxy listening on %s:%s (modem %s, sticker #%s)",
+                modem_label(modem),
                 bind_host,
                 modem["proxy_port"],
                 modem["modem_ip"],
+                modem.get("number"),
             )
 
         for _server_socket, modem in listeners:
@@ -602,7 +608,7 @@ class ProxyServer:
                 self.udp_relays[modem["id"]] = relay
                 logger.info(
                     "[%s] SOCKS5 UDP relay listening on %s:%s/udp",
-                    modem["id"],
+                    modem_label(modem),
                     bind_host,
                     modem["proxy_port"],
                 )
@@ -792,7 +798,7 @@ class ProxyServer:
         except Exception as exc:  # noqa: BLE001
             logger.error(
                 "[%s] SOCKS5 CONNECT failed to %s:%s (source %s) - %s",
-                modem["id"],
+                modem_label(modem),
                 host,
                 port,
                 resolve_source_ip(modem),
@@ -881,7 +887,7 @@ class ProxyServer:
         except Exception as exc:  # noqa: BLE001
             logger.error(
                 "[%s] CONNECT failed to %s:%s (source %s) - %s",
-                modem["id"],
+                modem_label(modem),
                 host,
                 port,
                 resolve_source_ip(modem),
@@ -993,7 +999,7 @@ class ProxyServer:
         except Exception as exc:  # noqa: BLE001
             logger.error(
                 "[%s] HTTP request failed to %s:%s (source %s) - %s",
-                modem["id"],
+                modem_label(modem),
                 host,
                 port,
                 resolve_source_ip(modem),

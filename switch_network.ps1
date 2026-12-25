@@ -103,6 +103,14 @@ function Get-Creds {
     return @{ user = ""; pass = "" }
 }
 
+function Get-ModemLabel {
+    param($M)
+    if ($null -ne $M.number -and "$($M.number)" -ne "") {
+        return ("{0} (#{1})" -f $M.id, $M.number)
+    }
+    return [string]$M.id
+}
+
 try {
     $modemsResponse = Invoke-RestMethod -Uri "$ApiUrl/modems" -TimeoutSec 30 -Headers $apiHeaders
 } catch {
@@ -127,7 +135,7 @@ if ($All -or $Modem -ieq "all" -or [string]::IsNullOrWhiteSpace($Modem)) {
     }
 }
 
-Write-Host ("Selected: " + (($selected | ForEach-Object { $_.id }) -join ", "))
+Write-Host ("Selected: " + (($selected | ForEach-Object { Get-ModemLabel $_ }) -join ", "))
 Write-Host ""
 
 Write-Host "1. Getting current external IP via each proxy port..."
@@ -136,7 +144,7 @@ foreach ($m in $selected) {
     $creds = Get-Creds -Id ([string]$m.id)
     $ip = Get-ExternalIp -Port ([int]$m.proxy_port) -Username $creds.user -Password $creds.pass
     $before[$m.id] = $ip
-    Write-Host ("   {0} (port {1}): {2}" -f $m.id, $m.proxy_port, $ip)
+    Write-Host ("   {0} (port {1}): {2}" -f (Get-ModemLabel $m), $m.proxy_port, $ip)
 }
 Write-Host ""
 
@@ -165,11 +173,11 @@ if ($null -ne $switchResponse) {
 foreach ($m in $selected) {
     $r = $resultById[$m.id]
     if ($null -eq $r) {
-        Write-Host ("   {0}: no result from API" -f $m.id)
+        Write-Host ("   {0}: no result from API" -f (Get-ModemLabel $m))
     } else {
         $state = "FAIL"
         if ($r.success) { $state = "OK" }
-        Write-Host ("   {0}: {1} - {2}" -f $m.id, $state, $r.message)
+        Write-Host ("   {0}: {1} - {2}" -f (Get-ModemLabel $m), $state, $r.message)
     }
 }
 Write-Host ""
@@ -192,7 +200,7 @@ foreach ($m in $selected) {
     $creds = Get-Creds -Id ([string]$m.id)
     $ip = Wait-ExternalIp -Id ([string]$m.id) -Port ([int]$m.proxy_port) -Username $creds.user -Password $creds.pass -TimeoutSec $AfterTimeoutSec -IntervalSec $PollIntervalSec
     $after[$m.id] = $ip
-    Write-Host ("   {0} (port {1}): {2}" -f $m.id, $m.proxy_port, $ip)
+    Write-Host ("   {0} (port {1}): {2}" -f (Get-ModemLabel $m), $m.proxy_port, $ip)
 }
 Write-Host ""
 
@@ -200,8 +208,8 @@ Write-Host "========================================"
 Write-Host " RESULT:"
 Write-Host "========================================"
 Write-Host ""
-Write-Host ("{0,-5} {1,-5} {2,-8} {3,-46} {4,-46} {5}" -f "ID", "PORT", "SWITCH", "BEFORE", "AFTER", "CHANGED")
-Write-Host ("-" * 130)
+Write-Host ("{0,-5} {1,-4} {2,-5} {3,-8} {4,-46} {5,-46} {6}" -f "ID", "NUM", "PORT", "SWITCH", "BEFORE", "AFTER", "CHANGED")
+Write-Host ("-" * 135)
 $changedCount = 0
 foreach ($m in $selected) {
     $r = $resultById[$m.id]
@@ -215,7 +223,9 @@ foreach ($m in $selected) {
     if ($changed) { $changedCount++ }
     $changedText = "no"
     if ($changed) { $changedText = "yes" }
-    Write-Host ("{0,-5} {1,-5} {2,-8} {3,-46} {4,-46} {5}" -f $m.id, $m.proxy_port, $switchState, (Short-Text $oldIp 44), (Short-Text $newIp 44), $changedText)
+    $numText = "-"
+    if ($null -ne $m.number -and "$($m.number)" -ne "") { $numText = [string]$m.number }
+    Write-Host ("{0,-5} {1,-4} {2,-5} {3,-8} {4,-46} {5,-46} {6}" -f $m.id, $numText, $m.proxy_port, $switchState, (Short-Text $oldIp 44), (Short-Text $newIp 44), $changedText)
 }
 Write-Host ""
 Write-Host ("IP changed: {0} of {1} modem(s)" -f $changedCount, $selected.Count)

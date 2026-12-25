@@ -183,7 +183,7 @@ class ModemController:
                 "after_type": None,
                 "duration_seconds": 0.0,
             }
-            EVENT_LOG.log("switch_rejected_busy", self.id)
+            EVENT_LOG.log("switch_rejected_busy", self.id, number=self.number)
             return result
 
         started = time.monotonic()

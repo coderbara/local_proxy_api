@@ -93,7 +93,11 @@ def main() -> int:
         for gateway in sorted({row["gateway"] for row in results}):
             matches = [mid for mid, m in configured.items() if m["modem_ip"] == gateway]
             if matches:
-                print(f"  {gateway} -> {', '.join(matches)}")
+                labels = []
+                for mid in matches:
+                    number = configured[mid].get("number")
+                    labels.append(f"{mid} (sticker #{number})" if number is not None else mid)
+                print(f"  {gateway} -> {', '.join(labels)}")
             else:
                 print(f"  {gateway} -> NOT in modems.json")
     return 0
