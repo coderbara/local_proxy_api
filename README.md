@@ -57,6 +57,7 @@ IPv4-адрес ПК в `/24` подсети `modem_ip`. Если адаптер
 - `diagnose.py` — диагностика всех модемов и прокси-портов.
 - `list_proxies.py` — список прокси-URL с логинами/паролями (внешний или локальный IP).
 - `modem_map.py` — таблица соответствия «номер наклейки ↔ id ↔ IP ↔ порт ↔ IMEI».
+- `export_proxy_files.py` — генерация списков прокси, CSV с логинами/паролями и ссылок смены IP по номеру наклейки.
 - `switch_network.ps1` / `switch_network.bat` — переключение сети и проверка IP.
 - `start_pm2.bat`, `ecosystem.config.js` — запуск/перезапуск сервисов через PM2.
 - `install_prereqs.ps1` — установка Python 3.12, Node.js LTS, Flask/requests, PM2.
@@ -195,6 +196,21 @@ curl.exe -x http://m01:PASSWORD@YOUR_PUBLIC_IP:8080 https://api.ipify.org
 python list_proxies.py --urls-only > proxies.txt
 python list_proxies.py --local          # через 127.0.0.1
 ```
+
+Полный набор файлов для клиентов и переключения IP по номеру наклейки:
+
+```powershell
+cd D:\proxy
+python export_proxy_files.py
+```
+
+Создаёт в `D:\proxy`:
+- `proxies_http.txt`, `proxies_socks5.txt` — URL прокси с логинами/паролями;
+- `proxies_http_local.txt`, `proxies_socks5_local.txt` — то же через `127.0.0.1`;
+- `proxies_by_sticker.csv` — таблица: номер наклейки, id, логин, пароль, URL, ссылки status/switch/events;
+- `switch_links.txt` — ссылки смены IP по номеру наклейки (например `/modems/16/switch_network?key=API_KEY`).
+
+Файлы содержат пароли и API-ключ — не публикуйте их.
 
 `proxies.txt` с паролями не публикуйте; `modems.json` тоже лучше не выкладывать
 в открытый доступ.

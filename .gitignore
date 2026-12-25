@@ -4,6 +4,9 @@ __pycache__/
 .venv/
 venv/
 logs/
+proxies_by_sticker.csv
+switch_links.txt
+modem_mapping.csv
 # private runtime configuration and generated proxy lists
 modems.json
 modems.json.*
